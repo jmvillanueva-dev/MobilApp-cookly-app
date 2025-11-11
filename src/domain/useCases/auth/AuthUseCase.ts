@@ -1,4 +1,5 @@
 import { supabase } from "@/src/data/services/supabaseClient";
+import { StorageService } from "../../../data/services/storageService";
 import { Usuario } from "../../models/Usuario";
 
 /**
@@ -36,8 +37,20 @@ export class AuthUseCase {
       if (authError) throw authError;
       if (!authData.user) throw new Error("No se pudo crear el usuario");
 
-      // PASO 2: Guardar información adicional en tabla usuarios
-      // Usamos upsert (insert + update) para manejar casos donde el usuario ya existe
+      // PASO 2: Esperar confirmación de sesión activa
+      // Si el usuario requiere confirmación de email, esperamos
+      if (!authData.session) {
+        // Usuario creado pero necesita confirmar email
+        return {
+          success: true,
+          user: authData.user,
+          needsConfirmation: true,
+          message: "Revisa tu email para confirmar la cuenta",
+        };
+      }
+
+      // PASO 3: Guardar información adicional en tabla usuarios
+      // SOLO si la sesión está activa (usuario autenticado)
       const { error: upsertError } = await supabase.from("usuarios").upsert(
         {
           id: authData.user.id, // Mismo ID que en Auth
@@ -52,6 +65,34 @@ export class AuthUseCase {
       if (upsertError) throw upsertError;
 
       return { success: true, user: authData.user };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Crear perfil de usuario (después de confirmación de email)
+   *
+   * @param userId - ID del usuario autenticado
+   * @param email - Email del usuario
+   * @param rol - Rol del usuario
+   * @returns Resultado de la operación
+   */
+  async crearPerfil(userId: string, email: string, rol: "chef" | "usuario") {
+    try {
+      const { error } = await supabase.from("usuarios").upsert(
+        {
+          id: userId,
+          email: email,
+          rol: rol,
+        },
+        {
+          onConflict: "id",
+        }
+      );
+
+      if (error) throw error;
+      return { success: true };
     } catch (error: any) {
       return { success: false, error: error.message };
     }
@@ -136,7 +177,34 @@ export class AuthUseCase {
       if (session?.user) {
         // Hay sesión activa: obtener datos completos
         const usuario = await this.obtenerUsuarioActual();
-        callback(usuario);
+
+        // Si no hay usuario en la tabla pero sí en auth,
+        // significa que el perfil no se creó durante el registro
+        if (!usuario && session.user) {
+          console.log("Usuario autenticado pero sin perfil...");
+
+          // Verificar si hay un rol pendiente guardado
+          let rolPendiente: "chef" | "usuario" = "usuario"; // Por defecto
+
+          const rolGuardado = await StorageService.getItem("pending_user_role");
+          if (rolGuardado === "chef" || rolGuardado === "usuario") {
+            rolPendiente = rolGuardado;
+          }
+
+          console.log("Creando perfil con rol:", rolPendiente);
+          // Crear perfil con el rol apropiado
+          await this.crearPerfil(
+            session.user.id,
+            session.user.email || "",
+            rolPendiente
+          );
+
+          // Volver a intentar obtener el usuario
+          const usuarioCreado = await this.obtenerUsuarioActual();
+          callback(usuarioCreado);
+        } else {
+          callback(usuario);
+        }
       } else {
         // No hay sesión: retornar null
         callback(null);

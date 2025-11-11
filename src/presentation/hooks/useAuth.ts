@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StorageService } from "../../data/services/storageService";
 import { Usuario } from "../../domain/models/Usuario";
 import { AuthUseCase } from "../../domain/useCases/auth/AuthUseCase";
 
@@ -61,7 +62,17 @@ export function useAuth() {
     password: string,
     rol: "chef" | "usuario"
   ) => {
-    return await authUseCase.registrar(email, password, rol);
+    const resultado = await authUseCase.registrar(email, password, rol);
+
+    // Si el registro requiere confirmación de email,
+    // guardamos el rol temporalmente para crearlo después
+    if (resultado.success && resultado.needsConfirmation) {
+      // Guardar el rol usando AsyncStorage para React Native
+      await StorageService.setItem("pending_user_role", rol);
+      await StorageService.setItem("pending_user_email", email);
+    }
+
+    return resultado;
   };
 
   /**
@@ -78,6 +89,39 @@ export function useAuth() {
     return await authUseCase.cerrarSesion();
   };
 
+  /**
+   * Crear perfil con rol específico (para usuarios que confirmaron email)
+   */
+  const crearPerfilConRol = async () => {
+    const rolGuardado = (await StorageService.getItem("pending_user_role")) as
+      | "chef"
+      | "usuario"
+      | null;
+    const emailGuardado = await StorageService.getItem("pending_user_email");
+
+    if (rolGuardado && emailGuardado && usuario) {
+      const resultado = await authUseCase.crearPerfil(
+        usuario.id,
+        emailGuardado,
+        rolGuardado
+      );
+
+      if (resultado.success) {
+        // Limpiar datos temporales
+        await StorageService.removeItem("pending_user_role");
+        await StorageService.removeItem("pending_user_email");
+
+        // Forzar actualización del usuario
+        const usuarioActualizado = await authUseCase.obtenerUsuarioActual();
+        setUsuario(usuarioActualizado);
+      }
+
+      return resultado;
+    }
+
+    return { success: false, error: "No hay datos de rol pendientes" };
+  };
+
   // Retornar estado y métodos
   return {
     usuario, // Usuario actual o null
@@ -85,6 +129,7 @@ export function useAuth() {
     registrar, // Función
     iniciarSesion, // Función
     cerrarSesion, // Función
+    crearPerfilConRol, // Función para crear perfil con rol específico
     esChef: usuario?.rol === "chef", // Helper
   };
 }
