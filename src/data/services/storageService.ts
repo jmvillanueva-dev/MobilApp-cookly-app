@@ -52,4 +52,49 @@ export class StorageService {
       console.error("Error limpiando storage:", error);
     }
   }
+
+  /**
+   * Guardar objeto como JSON
+   */
+  static async setObject(key: string, value: any): Promise<void> {
+    try {
+      const jsonValue = JSON.stringify(value);
+      await AsyncStorage.setItem(key, jsonValue);
+    } catch (error) {
+      console.error("Error guardando objeto en storage:", error);
+    }
+  }
+
+  /**
+   * Obtener objeto desde JSON
+   */
+  static async getObject<T>(key: string): Promise<T | null> {
+    try {
+      const jsonValue = await AsyncStorage.getItem(key);
+      return jsonValue != null ? JSON.parse(jsonValue) : null;
+    } catch (error) {
+      console.error("Error obteniendo objeto del storage:", error);
+      return null;
+    }
+  }
+
+  // Keys específicos para la gestión de sesión
+  static readonly SESSION_USER_KEY = "cookly_current_user";
+  static readonly SESSION_REMEMBER_KEY = "cookly_remember_session";
+
+  /**
+   * Limpiar todos los datos de sesión
+   */
+  static async limpiarDatosSesion(): Promise<void> {
+    try {
+      await Promise.all([
+        StorageService.removeItem(StorageService.SESSION_USER_KEY),
+        StorageService.removeItem(StorageService.SESSION_REMEMBER_KEY),
+        StorageService.removeItem("pending_user_role"),
+        StorageService.removeItem("pending_user_email"),
+      ]);
+    } catch (error) {
+      console.error("Error limpiando datos de sesión:", error);
+    }
+  }
 }

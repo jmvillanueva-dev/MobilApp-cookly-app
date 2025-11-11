@@ -8,6 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Switch,
 } from "react-native";
 import { useAuth } from "../../src/presentation/hooks/useAuth";
 import { globalStyles } from "../../src/styles/globalStyles";
@@ -18,6 +19,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [recordarSesion, setRecordarSesion] = useState(true);
 
   // HOOKS
   const { iniciarSesion } = useAuth();
@@ -35,7 +37,7 @@ export default function LoginScreen() {
 
     // INICIO DE SESIÓN
     setCargando(true);
-    const resultado = await iniciarSesion(email, password);
+    const resultado = await iniciarSesion(email, password, recordarSesion);
     setCargando(false);
 
     // MANEJO DE RESULTADO
@@ -71,6 +73,17 @@ export default function LoginScreen() {
           onChangeText={setPassword}
           secureTextEntry // Ocultar texto
         />
+
+        {/* Opción para recordar sesión */}
+        <View style={styles.recordarSesionContainer}>
+          <Switch
+            value={recordarSesion}
+            onValueChange={setRecordarSesion}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={recordarSesion ? colors.white : colors.white}
+          />
+          <Text style={styles.recordarSesionTexto}>Recordar sesión</Text>
+        </View>
 
         <TouchableOpacity
           style={[
@@ -121,5 +134,16 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     color: colors.primary,
     fontSize: fontSize.sm,
+  },
+  recordarSesionContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  recordarSesionTexto: {
+    marginLeft: spacing.sm,
+    fontSize: fontSize.md,
+    color: colors.textPrimary,
   },
 });

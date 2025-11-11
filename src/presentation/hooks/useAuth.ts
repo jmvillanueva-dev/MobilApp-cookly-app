@@ -30,13 +30,21 @@ export function useAuth() {
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    // AL MONTAR: Verificar si hay sesión activa
-    verificarSesion();
+    // AL MONTAR: Verificar si hay sesión persistente
+    verificarSesionInicial();
 
     // SUSCRIBIRSE: Escuchar cambios de autenticación
-    const { data: subscription } = authUseCase.onAuthStateChange((user) => {
+    const { data: subscription } = authUseCase.onAuthStateChange(async (user) => {
       setUsuario(user);
       setCargando(false);
+      
+      // Si hay usuario activo, guardar en storage para persistencia
+      if (user) {
+        const recordarSesion = await StorageService.getItem(StorageService.SESSION_REMEMBER_KEY);
+        if (recordarSesion !== "false") {
+          await StorageService.setObject(StorageService.SESSION_USER_KEY, user);
+        }
+      }
     });
 
     // LIMPIAR: Cancelar suscripción al desmontar
@@ -46,12 +54,26 @@ export function useAuth() {
   }, []);
 
   /**
-   * Verificar sesión actual
+   * Verificar sesión inicial (incluyendo persistencia)
    */
-  const verificarSesion = async () => {
-    const user = await authUseCase.obtenerUsuarioActual();
-    setUsuario(user);
-    setCargando(false);
+  const verificarSesionInicial = async () => {
+    try {
+      // Primero intentar obtener sesión persistente
+      const usuarioPersistente = await authUseCase.verificarSesionPersistente();
+      
+      if (usuarioPersistente) {
+        setUsuario(usuarioPersistente);
+      } else {
+        // Si no hay sesión persistente, verificar sesión actual
+        const user = await authUseCase.obtenerUsuarioActual();
+        setUsuario(user);
+      }
+    } catch (error) {
+      console.log("Error al verificar sesión inicial:", error);
+      setUsuario(null);
+    } finally {
+      setCargando(false);
+    }
   };
 
   /**
@@ -78,8 +100,8 @@ export function useAuth() {
   /**
    * Iniciar sesión
    */
-  const iniciarSesion = async (email: string, password: string) => {
-    return await authUseCase.iniciarSesion(email, password);
+  const iniciarSesion = async (email: string, password: string, recordarSesion: boolean = true) => {
+    return await authUseCase.iniciarSesion(email, password, recordarSesion);
   };
 
   /**

@@ -103,9 +103,10 @@ export class AuthUseCase {
    *
    * @param email - Email del usuario
    * @param password - Contraseña
+   * @param recordarSesion - Si debe mantener la sesión persistente
    * @returns Objeto con success y datos o error
    */
-  async iniciarSesion(email: string, password: string) {
+  async iniciarSesion(email: string, password: string, recordarSesion: boolean = true) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -113,6 +114,24 @@ export class AuthUseCase {
       });
 
       if (error) throw error;
+
+      // Guardar preferencia de recordar sesión
+      await StorageService.setItem(
+        StorageService.SESSION_REMEMBER_KEY, 
+        recordarSesion.toString()
+      );
+
+      // Si el login es exitoso y tenemos usuario, guardar datos completos
+      if (data.user && recordarSesion) {
+        const usuarioCompleto = await this.obtenerUsuarioActual();
+        if (usuarioCompleto) {
+          await StorageService.setObject(
+            StorageService.SESSION_USER_KEY, 
+            usuarioCompleto
+          );
+        }
+      }
+
       return { success: true, user: data.user };
     } catch (error: any) {
       return { success: false, error: error.message };
@@ -126,6 +145,10 @@ export class AuthUseCase {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+
+      // Limpiar todos los datos de sesión guardados localmente
+      await StorageService.limpiarDatosSesion();
+
       return { success: true };
     } catch (error: any) {
       return { success: false, error: error.message };
@@ -157,6 +180,38 @@ export class AuthUseCase {
       return data as Usuario;
     } catch (error) {
       console.log("Error al obtener usuario:", error);
+      return null;
+    }
+  }
+
+  /**
+   * Verificar si hay una sesión persistente almacenada
+   * 
+   * @returns Usuario guardado localmente o null
+   */
+  async verificarSesionPersistente(): Promise<Usuario | null> {
+    try {
+      // Verificar si el usuario quería recordar la sesión
+      const recordarSesion = await StorageService.getItem(StorageService.SESSION_REMEMBER_KEY);
+      
+      if (recordarSesion === "false") {
+        return null;
+      }
+
+      // Intentar obtener sesión de Supabase (que ya maneja AsyncStorage)
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session?.user) {
+        // Hay sesión válida en Supabase, obtener datos completos
+        return await this.obtenerUsuarioActual();
+      }
+
+      // No hay sesión válida, limpiar datos locales
+      await StorageService.limpiarDatosSesion();
+      
+      return null;
+    } catch (error) {
+      console.log("Error al verificar sesión persistente:", error);
       return null;
     }
   }
