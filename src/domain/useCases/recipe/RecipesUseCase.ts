@@ -105,21 +105,39 @@ export class RecipesUseCase {
    * @param titulo - Nuevo título
    * @param descripcion - Nueva descripción
    * @param ingredientes - Nuevos ingredientes
+   * @param imagenUri - Nueva imagen URI (opcional)
    */
   async actualizarReceta(
     id: string,
     titulo: string,
     descripcion: string,
-    ingredientes: string[]
+    ingredientes: string[],
+    imagenUri?: string
   ) {
     try {
+      let imagenUrl: string | null = null;
+
+      // PASO 1: Si hay nueva imagen, subirla
+      if (imagenUri) {
+        imagenUrl = await this.subirImagen(imagenUri);
+      }
+
+      // PASO 2: Preparar datos para actualizar
+      const updateData: any = {
+        titulo,
+        descripcion,
+        ingredientes,
+      };
+
+      // Solo actualizar imagen_url si se proporcionó una nueva imagen
+      if (imagenUrl) {
+        updateData.imagen_url = imagenUrl;
+      }
+
+      // PASO 3: Actualizar receta en base de datos
       const { data, error } = await supabase
         .from("recetas")
-        .update({
-          titulo,
-          descripcion,
-          ingredientes,
-        })
+        .update(updateData)
         .eq("id", id)
         .select()
         .single();
@@ -232,5 +250,59 @@ export class RecipesUseCase {
       console.error("Error al seleccionar imagen:", error);
       return null;
     }
+  }
+
+  /**
+   * Tomar foto con la cámara
+   *
+   * PROCESO:
+   * 1. Pedir permisos de cámara
+   * 2. Abrir cámara
+   * 3. Permitir edición (recorte)
+   * 4. Retornar URI local
+   */
+  async tomarFoto(): Promise<string | null> {
+    try {
+      // PASO 1: Pedir permisos de cámara
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+
+      if (status !== "granted") {
+        alert("Necesitamos permisos para usar la cámara");
+        return null;
+      }
+
+      // PASO 2: Abrir cámara
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: "images",
+        allowsEditing: true, // Permitir recortar
+        aspect: [4, 3], // Proporción 4:3
+        quality: 0.8, // Calidad 80% (balance tamaño/calidad)
+      });
+
+      if (!result.canceled) {
+        return result.assets[0].uri;
+      }
+
+      return null;
+    } catch (error) {
+      console.error("Error al tomar foto:", error);
+      return null;
+    }
+  }
+
+  /**
+   * Mostrar opciones para seleccionar imagen (galería o cámara)
+   *
+   * Este método debería ser llamado desde el componente de UI
+   * que mostrará las opciones al usuario
+   */
+  async mostrarOpcionesImagen(): Promise<{
+    seleccionarGaleria: () => Promise<string | null>;
+    tomarFoto: () => Promise<string | null>;
+  }> {
+    return {
+      seleccionarGaleria: () => this.seleccionarImagen(),
+      tomarFoto: () => this.tomarFoto(),
+    };
   }
 }

@@ -23,7 +23,7 @@ import {
 
 export default function CrearRecetaScreen() {
   const { usuario, esChef } = useAuth();
-  const { crear, seleccionarImagen } = useRecipes();
+  const { crear, seleccionarImagen, tomarFoto } = useRecipes();
   const router = useRouter();
 
   const [titulo, setTitulo] = useState("");
@@ -45,10 +45,30 @@ export default function CrearRecetaScreen() {
   };
 
   const handleSeleccionarImagen = async () => {
-    const uri = await seleccionarImagen();
-    if (uri) {
-      setImagenUri(uri);
-    }
+    Alert.alert("Agregar Foto", "¿Cómo quieres agregar la imagen?", [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "📷 Cámara",
+        onPress: async () => {
+          const uri = await tomarFoto();
+          if (uri) {
+            setImagenUri(uri);
+          }
+        },
+      },
+      {
+        text: "🖼️ Galería",
+        onPress: async () => {
+          const uri = await seleccionarImagen();
+          if (uri) {
+            setImagenUri(uri);
+          }
+        },
+      },
+    ]);
   };
 
   const handleCrear = async () => {

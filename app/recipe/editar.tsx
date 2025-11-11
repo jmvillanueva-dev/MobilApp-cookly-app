@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,7 +19,7 @@ import { colors, fontSize, spacing } from "../../src/styles/theme";
 export default function EditarRecetaScreen() {
   const { id } = useLocalSearchParams();
   const { usuario } = useAuth();
-  const { recetas, actualizar } = useRecipes();
+  const { recetas, actualizar, seleccionarImagen, tomarFoto } = useRecipes();
   const router = useRouter();
 
   const receta = recetas.find((r) => r.id === id);
@@ -27,6 +28,7 @@ export default function EditarRecetaScreen() {
   const [descripcion, setDescripcion] = useState("");
   const [ingrediente, setIngrediente] = useState("");
   const [ingredientes, setIngredientes] = useState<string[]>([]);
+  const [imagenUri, setImagenUri] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
 
   // Cargar datos de la receta al iniciar
@@ -35,6 +37,8 @@ export default function EditarRecetaScreen() {
       setTitulo(receta.titulo);
       setDescripcion(receta.descripcion);
       setIngredientes(receta.ingredientes);
+      // No establecer imagenUri aquí porque queremos que sea null inicialmente
+      // La imagen actual se mostrará usando receta.imagen_url
     }
   }, [receta]);
 
@@ -74,6 +78,33 @@ export default function EditarRecetaScreen() {
     setIngredientes(ingredientes.filter((_, i) => i !== index));
   };
 
+  const handleSeleccionarImagen = async () => {
+    Alert.alert("Cambiar Imagen", "¿Cómo quieres cambiar la imagen?", [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "📷 Cámara",
+        onPress: async () => {
+          const uri = await tomarFoto();
+          if (uri) {
+            setImagenUri(uri);
+          }
+        },
+      },
+      {
+        text: "🖼️ Galería",
+        onPress: async () => {
+          const uri = await seleccionarImagen();
+          if (uri) {
+            setImagenUri(uri);
+          }
+        },
+      },
+    ]);
+  };
+
   const handleGuardar = async () => {
     if (!titulo || !descripcion || ingredientes.length === 0) {
       Alert.alert("Error", "Completa todos los campos");
@@ -85,7 +116,8 @@ export default function EditarRecetaScreen() {
       receta.id,
       titulo,
       descripcion,
-      ingredientes
+      ingredientes,
+      imagenUri || undefined
     );
     setCargando(false);
 
@@ -156,9 +188,35 @@ export default function EditarRecetaScreen() {
           ))}
         </View>
 
-        <Text style={styles.notaImagen}>
-          💡 Nota: La imagen no se puede cambiar por ahora
-        </Text>
+        <TouchableOpacity
+          style={[globalStyles.button, globalStyles.buttonSecondary]}
+          onPress={handleSeleccionarImagen}
+        >
+          <Text style={globalStyles.buttonText}>
+            {imagenUri || receta.imagen_url
+              ? "📷 Cambiar Imagen"
+              : "📷 Agregar Imagen"}
+          </Text>
+        </TouchableOpacity>
+
+        {/* Vista previa de nueva imagen seleccionada */}
+        {imagenUri && (
+          <>
+            <Text style={styles.etiquetaImagen}>Nueva imagen:</Text>
+            <Image source={{ uri: imagenUri }} style={styles.vistaPrevia} />
+          </>
+        )}
+
+        {/* Imagen actual (solo si no hay nueva imagen seleccionada) */}
+        {!imagenUri && receta.imagen_url && (
+          <>
+            <Text style={styles.etiquetaImagen}>Imagen actual:</Text>
+            <Image
+              source={{ uri: receta.imagen_url }}
+              style={styles.vistaPrevia}
+            />
+          </>
+        )}
 
         <TouchableOpacity
           style={[
@@ -226,11 +284,19 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     fontWeight: "bold",
   },
-  notaImagen: {
+  etiquetaImagen: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    fontWeight: "600",
+  },
+  vistaPrevia: {
+    width: "100%",
+    height: 200,
+    borderRadius: 12,
     marginBottom: spacing.lg,
-    fontStyle: "italic",
+    backgroundColor: colors.borderLight,
   },
   botonGuardar: {
     padding: spacing.lg,
