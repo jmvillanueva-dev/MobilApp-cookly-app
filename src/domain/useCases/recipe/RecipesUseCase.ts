@@ -1,5 +1,5 @@
-import * as ImagePicker from "expo-image-picker";
 import { supabase } from "@/src/data/services/supabaseClient";
+import * as ImagePicker from "expo-image-picker";
 import { Receta } from "../../models/Receta";
 
 /**
@@ -153,9 +153,9 @@ export class RecipesUseCase {
    * Subir imagen al Storage de Supabase
    *
    * PROCESO:
-   * 1. Convertir URI local a Blob
+   * 1. Leer archivo como ArrayBuffer
    * 2. Generar nombre único
-   * 3. Subir a bucket "recetas-fotos/photos-recipe"
+   * 3. Subir a bucket "photos-recipe"
    * 4. Obtener URL pública
    *
    * @param uri - URI local de la imagen
@@ -163,19 +163,19 @@ export class RecipesUseCase {
    */
   private async subirImagen(uri: string): Promise<string> {
     try {
-      // PASO 1: Convertir imagen a Blob
-      const response = await fetch(uri);
-      const blob = await response.blob();
-
-      // PASO 2: Generar nombre único
+      // PASO 1: Generar nombre único
       const fileName = `${Date.now()}_${Math.random()
         .toString(36)
         .substring(7)}.jpg`;
 
-      // PASO 3: Subir a Supabase Storage
+      // PASO 2: Leer archivo usando fetch (compatible con React Native)
+      const response = await fetch(uri);
+      const arrayBuffer = await response.arrayBuffer();
+
+      // PASO 3: Subir a Supabase Storage usando ArrayBuffer
       const { data, error } = await supabase.storage
         .from("photos-recipe")
-        .upload(fileName, blob, {
+        .upload(fileName, arrayBuffer, {
           contentType: "image/jpeg",
           cacheControl: "3600", // Cache de 1 hora
           upsert: false, // No sobrescribir si existe
