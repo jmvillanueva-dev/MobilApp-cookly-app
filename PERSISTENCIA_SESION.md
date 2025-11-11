@@ -20,9 +20,9 @@ Esta implementación permite que los usuarios permanezcan logueados después de 
 // src/data/services/supabaseClient.ts
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
-    storage: AsyncStorage,           // ✅ Usar AsyncStorage
-    autoRefreshToken: true,         // ✅ Refrescar token automático
-    persistSession: true,           // ✅ Persistir sesión
+    storage: AsyncStorage, // ✅ Usar AsyncStorage
+    autoRefreshToken: true, // ✅ Refrescar token automático
+    persistSession: true, // ✅ Persistir sesión
     detectSessionInUrl: false,
   },
 });
@@ -49,15 +49,15 @@ async iniciarSesion(email: string, password: string, recordarSesion: boolean = t
 // Verificar sesión persistente al iniciar app
 async verificarSesionPersistente(): Promise<Usuario | null> {
   const recordarSesion = await StorageService.getItem(StorageService.SESSION_REMEMBER_KEY);
-  
+
   if (recordarSesion === "false") return null;
-  
+
   const { data: { session } } = await supabase.auth.getSession();
-  
+
   if (session?.user) {
     return await this.obtenerUsuarioActual();
   }
-  
+
   return null;
 }
 ```
@@ -68,13 +68,15 @@ async verificarSesionPersistente(): Promise<Usuario | null> {
 // Verificar sesión al iniciar la app
 useEffect(() => {
   verificarSesionInicial();
-  
+
   const { data: subscription } = authUseCase.onAuthStateChange(async (user) => {
     setUsuario(user);
-    
+
     // Guardar usuario en storage si está activo
     if (user) {
-      const recordarSesion = await StorageService.getItem(StorageService.SESSION_REMEMBER_KEY);
+      const recordarSesion = await StorageService.getItem(
+        StorageService.SESSION_REMEMBER_KEY
+      );
       if (recordarSesion !== "false") {
         await StorageService.setObject(StorageService.SESSION_USER_KEY, user);
       }
@@ -97,7 +99,7 @@ const [recordarSesion, setRecordarSesion] = useState(true);
     trackColor={{ false: colors.border, true: colors.primary }}
   />
   <Text>Recordar sesión</Text>
-</View>
+</View>;
 
 // Pasar la preferencia al login
 const resultado = await iniciarSesion(email, password, recordarSesion);
@@ -106,18 +108,21 @@ const resultado = await iniciarSesion(email, password, recordarSesion);
 ## 📱 Flujo de Usuario
 
 ### Primera vez:
+
 1. Usuario ingresa email y contraseña
 2. Selecciona "Recordar sesión" (activado por defecto)
 3. Al hacer login exitoso, se guarda la sesión en AsyncStorage
 4. Usuario queda logueado
 
 ### Siguientes veces:
+
 1. Usuario abre la app
 2. `useAuth` verifica automáticamente si hay sesión persistente
 3. Si existe y es válida, el usuario queda logueado automáticamente
 4. Si no existe o expiró, se muestra la pantalla de login
 
 ### Cerrar sesión:
+
 1. Usuario hace logout
 2. Se limpian todos los datos de AsyncStorage
 3. Usuario es redirigido al login
@@ -142,11 +147,13 @@ static readonly SESSION_REMEMBER_KEY = "cookly_remember_session";
 Para probar la funcionalidad:
 
 1. **Login con "Recordar sesión" activado**:
+
    - Hacer login
    - Cerrar completamente la app
    - Volver a abrir → Debe mantener sesión
 
 2. **Login sin "Recordar sesión"**:
+
    - Desactivar switch
    - Hacer login
    - Cerrar app
@@ -166,7 +173,7 @@ Para probar la funcionalidad:
 
 ```typescript
 // Posibles estados de autenticación
-tipo EstadoAuth = 
+tipo EstadoAuth =
   | "cargando"      // Verificando sesión inicial
   | "logueado"      // Usuario autenticado
   | "no-logueado"   // Sin sesión activa
@@ -175,15 +182,18 @@ tipo EstadoAuth =
 ## 🚨 Troubleshooting
 
 ### Sesión no se mantiene:
+
 - Verificar que `persistSession: true` en supabaseClient
 - Verificar que AsyncStorage esté instalado
 - Revisar logs de errores en storage
 
 ### App no carga usuario:
+
 - Verificar conexión a Supabase
 - Revisar que la tabla `usuarios` esté sincronizada
 - Verificar que el token no haya expirado
 
 ### Performance:
+
 - La verificación de sesión es asíncrona y no bloquea la UI
 - Los datos se almacenan localmente para acceso rápido

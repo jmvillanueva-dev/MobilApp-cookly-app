@@ -4,11 +4,11 @@ import {
   ActivityIndicator,
   Alert,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  Switch,
 } from "react-native";
 import { useAuth } from "../../src/presentation/hooks/useAuth";
 import { globalStyles } from "../../src/styles/globalStyles";

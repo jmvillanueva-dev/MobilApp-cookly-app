@@ -106,7 +106,11 @@ export class AuthUseCase {
    * @param recordarSesion - Si debe mantener la sesión persistente
    * @returns Objeto con success y datos o error
    */
-  async iniciarSesion(email: string, password: string, recordarSesion: boolean = true) {
+  async iniciarSesion(
+    email: string,
+    password: string,
+    recordarSesion: boolean = true
+  ) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -117,7 +121,7 @@ export class AuthUseCase {
 
       // Guardar preferencia de recordar sesión
       await StorageService.setItem(
-        StorageService.SESSION_REMEMBER_KEY, 
+        StorageService.SESSION_REMEMBER_KEY,
         recordarSesion.toString()
       );
 
@@ -126,7 +130,7 @@ export class AuthUseCase {
         const usuarioCompleto = await this.obtenerUsuarioActual();
         if (usuarioCompleto) {
           await StorageService.setObject(
-            StorageService.SESSION_USER_KEY, 
+            StorageService.SESSION_USER_KEY,
             usuarioCompleto
           );
         }
@@ -186,21 +190,25 @@ export class AuthUseCase {
 
   /**
    * Verificar si hay una sesión persistente almacenada
-   * 
+   *
    * @returns Usuario guardado localmente o null
    */
   async verificarSesionPersistente(): Promise<Usuario | null> {
     try {
       // Verificar si el usuario quería recordar la sesión
-      const recordarSesion = await StorageService.getItem(StorageService.SESSION_REMEMBER_KEY);
-      
+      const recordarSesion = await StorageService.getItem(
+        StorageService.SESSION_REMEMBER_KEY
+      );
+
       if (recordarSesion === "false") {
         return null;
       }
 
       // Intentar obtener sesión de Supabase (que ya maneja AsyncStorage)
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (session?.user) {
         // Hay sesión válida en Supabase, obtener datos completos
         return await this.obtenerUsuarioActual();
@@ -208,7 +216,7 @@ export class AuthUseCase {
 
       // No hay sesión válida, limpiar datos locales
       await StorageService.limpiarDatosSesion();
-      
+
       return null;
     } catch (error) {
       console.log("Error al verificar sesión persistente:", error);
