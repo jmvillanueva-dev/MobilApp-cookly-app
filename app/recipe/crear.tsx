@@ -90,13 +90,20 @@ export default function CrearRecetaScreen() {
 
   if (!esChef) {
     return (
-      <View style={globalStyles.containerCentered}>
-        <Text style={styles.textoNoChef}>
-          Esta sección es solo para chefs 👨‍🍳
-        </Text>
-        <Text style={globalStyles.textSecondary}>
-          Crea una cuenta de chef para poder publicar recetas
-        </Text>
+      <View style={globalStyles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.push("/(tabs)")}>
+            <Text style={styles.botonVolver}>← Volver</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={globalStyles.containerCentered}>
+          <Text style={styles.textoNoChef}>
+            Esta sección es solo para chefs 👨‍🍳
+          </Text>
+          <Text style={globalStyles.textSecondary}>
+            Crea una cuenta de chef para poder publicar recetas
+          </Text>
+        </View>
       </View>
     );
   }
@@ -194,7 +201,9 @@ export default function CrearRecetaScreen() {
 
 const styles = StyleSheet.create({
   header: {
+    marginTop: spacing.lg,
     marginBottom: spacing.lg,
+    padding: spacing.sm,
   },
   botonVolver: {
     fontSize: fontSize.md,

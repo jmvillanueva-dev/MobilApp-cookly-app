@@ -10,12 +10,14 @@ export default function RecipeLayout() {
       <Stack.Screen
         name="crear"
         options={{
+          headerShown: false, // Explícitamente desactivar header
           presentation: "card", // Animación de tarjeta desde abajo
         }}
       />
       <Stack.Screen
         name="editar"
         options={{
+          headerShown: false, // Explícitamente desactivar header
           presentation: "modal", // Aparece como modal
         }}
       />
